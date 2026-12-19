@@ -2,7 +2,9 @@
 """Lightweight video download server for Ahmed's app.
 
 POST /download {"url": "https://..."} -> merged MP4 (best video + best audio).
-GET  /        -> health check.
+GET  /        -> app page (index.html).
+GET  /health  -> health check JSON.
+GET  /version -> page version JSON (update banner).
 Stdlib only; extraction via yt-dlp, merging via ffmpeg (yt-dlp calls it).
 For videos the user owns or has permission to download.
 """
@@ -19,6 +21,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
 PORT = int(os.environ.get("PORT", "7860"))  # HF Spaces default; Render sets PORT
+VERSION = 3  # bump when index.html changes; page shows red update banner
+INDEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
 MAX_SECONDS = int(os.environ.get("MAX_SECONDS", "600"))
 RATE = {}  # ip -> [timestamps]
 LOCK = threading.Lock()
@@ -119,8 +123,24 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
-        if self.path in ("/", "/health"):
+        path = self.path.split("?", 1)[0]
+        if path == "/":
+            try:
+                with open(INDEX, "rb") as f:
+                    body = f.read()
+            except OSError:
+                return self._json(500, {"ok": False, "error": "page missing"})
+            self.send_response(200)
+            self._cors()
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            self.wfile.write(body)
+        elif path == "/health":
             self._json(200, {"ok": True, "service": "video-downloader"})
+        elif path == "/version":
+            self._json(200, {"ok": True, "version": VERSION})
         else:
             self._json(404, {"ok": False, "error": "not found"})
 

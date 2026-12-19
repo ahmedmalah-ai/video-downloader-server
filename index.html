@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تحميل فيديو</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#f4f7fb;color:#10233f;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.card{background:#fff;border-radius:24px;padding:28px 22px;width:100%;max-width:480px;box-shadow:0 12px 40px rgba(16,35,63,.12)}
+h1{margin:0 0 6px;font-size:28px}p{margin:0 0 20px;color:#5b6b82;line-height:1.7}
+input{width:100%;padding:16px;border:2px solid #d7e1ee;border-radius:14px;font-size:16px;direction:ltr;text-align:left}
+input:focus{outline:none;border-color:#0aa5e8}
+button{width:100%;margin-top:14px;padding:16px;border:0;border-radius:14px;font-size:18px;font-weight:700;cursor:pointer}
+#dl{background:#ff6a00;color:#fff}#dl:disabled{opacity:.55}
+#share{background:#25d366;color:#fff}.ghost{background:#eef3f9;color:#10233f}
+#status{margin-top:16px;min-height:28px;text-align:center;color:#5b6b82;line-height:1.7;overflow-wrap:anywhere}
+#ask{display:none;margin-top:8px;text-align:center;font-weight:700}
+#update{display:none;position:fixed;top:0;right:0;left:0;background:#d92323;color:#fff;text-align:center;padding:14px;font-weight:800;cursor:pointer;z-index:10}
+small{display:block;margin-top:18px;color:#8a97a8;text-align:center;line-height:1.7}
+</style>
+</head>
+<body>
+<div id="update">فيه تحديث جديد — اضغط هنا للتحديث</div>
+<main class="card">
+<h1>تحميل فيديو</h1>
+<p>الصق لينك الفيديو واضغط تحميل. بينزل زي ما هو، بصوته وجودته.</p>
+<input id="url" type="url" inputmode="url" placeholder="الصق اللينك هنا" autocomplete="off">
+<button id="dl">تحميل</button>
+<div id="status"></div>
+<div id="ask">تم التحميل. عايز تشاركه على واتساب؟
+<button id="share">مشاركة على واتساب</button>
+<button id="no" class="ghost">لا، شكرًا</button>
+</div>
+<small>للفيديوهات اللي تملكها أو عندك إذن بتحميلها.</small>
+</main>
+<script>
+const VERSION=3, $=id=>document.getElementById(id);
+let blob=null;
+async function checkUpdate(){try{const r=await fetch('/version?t='+Date.now(),{cache:'no-store'});const d=await r.json();if(d.version>VERSION)$('update').style.display='block';}catch(e){}}
+$('update').onclick=()=>location.reload(true);
+checkUpdate();setInterval(checkUpdate,120000);
+$('dl').onclick=async()=>{
+ const url=$('url').value.trim();
+ if(!/^https?:\/\//i.test(url)){$('status').textContent='الصق لينك صحيح الأول.';return;}
+ $('dl').disabled=true;$('ask').style.display='none';
+ $('status').textContent='جاري التحميل… أول مرة ممكن ياخد دقيقة لين يصحى السيرفر.';
+ try{
+  const r=await fetch('/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url})});
+  if(!r.ok){let m='ما قدرنا نحمّل الفيديو. تأكد من اللينك وجرّب مرة ثانية.';try{const d=await r.json();if(d.error)m+=' ('+d.error+')';}catch(e){}throw new Error(m);}
+  blob=await r.blob();
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='video.mp4';document.body.appendChild(a);a.click();a.remove();
+  $('status').textContent='تم. الفيديو نزل على جهازك.';
+  $('ask').style.display='block';
+ }catch(e){$('status').textContent=e.message||'صار خطأ. جرّب مرة ثانية.';}
+ $('dl').disabled=false;
+};
+$('share').onclick=async()=>{
+ if(!blob)return;
+ const file=new File([blob],'video.mp4',{type:'video/mp4'});
+ if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});}catch(e){}}
+ else{$('status').textContent='المشاركة المباشرة ما تشتغل في هذا المتصفح. الفيديو محفوظ عندك، شاركه من ملفاتك على واتساب.';}
+};
+$('no').onclick=()=>{$('ask').style.display='none';};
+</script>
+</body>
+</html>
